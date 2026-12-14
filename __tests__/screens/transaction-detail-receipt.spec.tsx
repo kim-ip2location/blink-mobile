@@ -37,9 +37,6 @@ jest.mock("@app/graphql/generated", () => {
     TxStatus,
   }
 })
-jest.mock("@app/hooks/use-transaction-label", () =>
-  jest.requireActual("../helpers/transaction-detail-mocks").mockTransactionLabel(),
-)
 jest.mock("@app/hooks/use-display-currency", () =>
   jest.requireActual("../helpers/transaction-detail-mocks").mockDisplayCurrency(),
 )
