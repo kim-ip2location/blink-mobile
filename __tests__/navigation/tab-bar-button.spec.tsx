@@ -1,44 +1,64 @@
 import React from "react"
-import { Text } from "react-native"
-
-import { PlatformPressable } from "@react-navigation/elements"
+import { Pressable, Text } from "react-native"
+import { fireEvent, render, screen } from "@testing-library/react-native"
 
 import { renderTabBarButton } from "@app/navigation/tab-bar-button"
 
-// PlatformPressable reads the navigation theme, so the element is checked as returned
-// rather than rendered outside a NavigationContainer.
-const button = () =>
-  renderTabBarButton({
-    "testID": "Map",
-    "aria-label": "Map",
-    "aria-selected": true,
-    "role": "tab",
-    // What BottomTabItem hands every tab, and what the button must replace.
-    "android_ripple": { borderless: true },
-    "pressOpacity": 1,
-    "children": <Text>Map</Text>,
-  }) as React.ReactElement<React.ComponentProps<typeof PlatformPressable>>
+const onPress = jest.fn()
+
+// What BottomTabItem hands every tab, feedback props included.
+const navigatorProps = {
+  "testID": "Map",
+  "aria-label": "Map",
+  "aria-selected": true,
+  "role": "tab",
+  "android_ripple": { borderless: true },
+  "pressColor": "rgba(0, 0, 0, .32)",
+  "pressOpacity": 1,
+  onPress,
+  "children": <Text>Map</Text>,
+} as const
+
+const renderButton = () =>
+  render(renderTabBarButton(navigatorProps) as React.ReactElement)
+
+// Checked as returned: the test setup wraps Pressable, so a type query can't find it.
+const pressable = () =>
+  renderTabBarButton(navigatorProps) as React.ReactElement<Record<string, unknown>>
 
 describe("renderTabBarButton", () => {
-  it("is the navigator's own PlatformPressable", () => {
-    expect(button().type).toBe(PlatformPressable)
+  beforeEach(() => onPress.mockClear())
+
+  it("is a plain Pressable, not the navigator's PlatformPressable", () => {
+    expect(pressable().type).toBe(Pressable)
   })
 
-  it("presses with a borderless 16dp ripple, the size of the selected circle", () => {
-    expect(button().props.android_ripple).toEqual({ borderless: true, radius: 16 })
+  it("draws no ripple on Android", () => {
+    expect(pressable().props.android_ripple).toBeUndefined()
   })
 
-  it("fades to 0.3 on iOS, like a header button", () => {
-    expect(button().props.pressOpacity).toBe(0.3)
+  it("passes none of the navigator's press feedback through", () => {
+    expect(pressable().props).not.toHaveProperty("pressColor")
+    expect(pressable().props).not.toHaveProperty("pressOpacity")
   })
 
-  it("passes the navigator's accessibility props, test id and children through", () => {
-    expect(button().props).toMatchObject({
+  it("keeps the navigator's accessibility props, test id and label", () => {
+    renderButton()
+
+    expect(pressable().props).toMatchObject({
       "testID": "Map",
       "aria-label": "Map",
       "aria-selected": true,
       "role": "tab",
     })
-    expect(button().props.children).toBeTruthy()
+    expect(screen.getByText("Map")).toBeTruthy()
+  })
+
+  it("still switches tabs when pressed", () => {
+    renderButton()
+
+    fireEvent.press(screen.getByTestId("Map"))
+
+    expect(onPress).toHaveBeenCalledTimes(1)
   })
 })
